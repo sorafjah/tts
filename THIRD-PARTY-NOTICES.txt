@@ -4,8 +4,8 @@
 
 | 名前 | 作者 | ライセンス | 用途 |
 |---|---|---|---|
-| chibi-tts | simulacra-inc | Apache License 2.0（コードと重み） | 日本語の音声合成モデル |
-| chibi-runtime | simulacra-inc | Apache License 2.0 | モデルをブラウザで動かすWebAssembly実行環境 |
+| chibi-tts | Copyright 2026 Sakasegawa（simulacra-inc） | Apache License 2.0（コードと重み） | 日本語の音声合成モデル |
+| chibi-runtime | Copyright 2026 Sakasegawa（simulacra-inc） | Apache License 2.0 | モデルをブラウザで動かすWebAssembly実行環境 |
 | chibi-yomi | simulacra-inc | Apache License 2.0 | 文章の読みとアクセントの推定 |
 | tiny-voca | Muhammed Nazeem (n4ze3m) | Apache License 2.0 | chibi-ttsの出発点となったコード |
 | Irodori-TTS（v4.1-Small）と Semantic-DACVAE-Japanese-32dim | Aratako | MIT License | chibi-ttsの学習に使われた先生役の音声合成モデル |
