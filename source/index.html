@@ -37,9 +37,11 @@
 
     <section class="card">
       <div class="label">こえ</div>
-      <div class="seg" role="radiogroup" aria-label="こえ">
+      <div class="seg seg-wrap" role="radiogroup" aria-label="こえ">
         <button type="button" class="seg-btn on" role="radio" aria-checked="true" data-voice="yamato">やまと</button>
         <button type="button" class="seg-btn" role="radio" aria-checked="false" data-voice="mio">みお</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-voice="sasayaki">ささやき</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-voice="oneesan">おねえさん</button>
       </div>
 
       <div class="label">はやさ</div>
@@ -61,11 +63,12 @@
     <details class="credits">
       <summary>このアプリについて・クレジット</summary>
       <div class="credits-body">
-        <p>声はAIで作られた合成音声（やまと・みお）です。文章を声に変える処理は、すべてお使いの端末のブラウザの中で行われ、入力した文章は外部に送られません。最初の1回だけ、声のデータ（約10MB）をダウンロードして端末に保存します。</p>
+        <p>声はAIで作られた合成音声です。「やまと」「みお」は説明文から設計された声、「ささやき」「おねえさん」はchibi-ttsの声の追加機能で学習した声です。文章を声に変える処理は、すべてお使いの端末のブラウザの中で行われ、入力した文章は外部に送られません。最初の1回だけ、声のデータ（約10MB）をダウンロードして端末に保存します。「ささやき」「おねえさん」を初めて選ぶときは、約3MBを追加で読み込みます。</p>
         <ul>
           <li><a href="https://github.com/simulacra-inc/chibi-tts" target="_blank" rel="noopener">chibi-tts</a> / <a href="https://github.com/simulacra-inc/chibi-runtime" target="_blank" rel="noopener">chibi-runtime</a>（simulacra-inc、Apache License 2.0）</li>
           <li>chibi-yomi（読みとアクセントの推定、simulacra-inc、Apache License 2.0）</li>
           <li>Irodori-TTS（Aratako、MIT License）：chibi-ttsの学習に使われた先生役の音声合成モデル</li>
+          <li>「ささやき」「おねえさん」の声：chibi-ttsの声の追加機能で学習したモデル（Apache License 2.0）。録音は制作者が利用を確認したものです。</li>
           <li>そのほかの利用ライブラリは <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">THIRD-PARTY-NOTICES</a> を見てください。</li>
         </ul>
         <p class="small">合成音声は、読みやアクセントをまちがえることがあります。授業で使うときは、先に聞いて確かめてください。</p>

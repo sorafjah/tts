@@ -3,11 +3,45 @@ import { load } from "chibi-runtime/tts";
 
 let speaker = null;
 
-async function init() {
+function toHex(buffer) {
+  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// 同梱モデルを読み込む。壊れていたり、すりかわっていたりしないか SHA-256 で確かめてから使う
+async function fetchVerified(url, sha256) {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`);
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    if (total) self.postMessage({ type: "progress", fraction: received / total });
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const actual = toHex(await crypto.subtle.digest("SHA-256", bytes));
+  if (actual !== sha256) throw new Error(`${url}: SHA-256 が一致しません`);
+  return bytes;
+}
+
+async function init(model) {
   try {
-    speaker = await load("chibi-tts", {
-      progress: (fraction) => self.postMessage({ type: "progress", fraction }),
-    });
+    const progress = (fraction) => self.postMessage({ type: "progress", fraction });
+    if (model) {
+      const bytes = await fetchVerified(model.url, model.sha256);
+      speaker = await load(bytes);
+    } else {
+      speaker = await load("chibi-tts", { progress });
+    }
     self.postMessage({ type: "ready", voices: speaker.voices });
   } catch (error) {
     self.postMessage({ type: "init-error", message: String(error?.message ?? error) });
@@ -17,7 +51,7 @@ async function init() {
 self.onmessage = (event) => {
   const msg = event.data;
   if (msg.type === "init") {
-    init();
+    init(msg.model);
   } else if (msg.type === "speak") {
     try {
       const { audio, sampleRate } = speaker.speak(msg.text, { voice: msg.voice, speed: msg.speed });

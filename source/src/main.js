@@ -11,14 +11,37 @@ const stopBtn = $("stop");
 const saveBtn = $("save");
 const messageEl = $("message");
 
+// ---------- 声とモデルの対応 ----------
+// やまと・みお は Hugging Face の chibi-tts、ささやき・おねえさん は同梱した追加モデル（SHA-256で検証）
+const MODELS = {
+  base: { label: "ふつうの こえ", model: null },
+  sasayaki: {
+    label: "ささやき",
+    model: {
+      url: new URL("./models/chibi-tts-sasayaki-int4.gguf", location.href).href,
+      sha256: "73204efc916ed1e2465a3ab0ee5671f975235150c3f0b4c24e7620765e309121",
+    },
+  },
+  oneesan: {
+    label: "おねえさん",
+    model: {
+      url: new URL("./models/chibi-tts-oneesan-int4.gguf", location.href).href,
+      sha256: "b7e62f7cca89b875d5cdd4d6bb6bb857cc5bbb11abed5bf267f8f3b594f136f2",
+    },
+  },
+};
+const VOICE_MODEL = { yamato: "base", mio: "base", sasayaki: "sasayaki", oneesan: "oneesan" };
+
 let voice = "yamato";
 let speed = 1;
-let ready = false;
 let busy = false;
 let requestId = 0;
 let lastAudio = null; // { audio: Float32Array, sampleRate }
 let audioCtx = null;
 let source = null;
+
+// モデルごとの状態：{ worker, state: "loading" | "ready" | "error", fraction, pending: Map }
+const slots = {};
 
 // ---------- 画面の部品 ----------
 function setStatus(text, kind = "") {
@@ -31,8 +54,34 @@ function showMessage(text) {
   messageEl.hidden = !text;
 }
 
+function currentSlot() {
+  return slots[VOICE_MODEL[voice]];
+}
+
+function refreshStatus() {
+  const slot = currentSlot();
+  if (!hasSimd()) {
+    setStatus("この ブラウザでは うごきません。あたらしい Chrome か Safari を つかってください。", "error");
+    bar.hidden = true;
+  } else if (!slot || slot.state === "loading") {
+    const first = VOICE_MODEL[voice] === "base";
+    setStatus(first
+      ? "こえの データを よみこみ ちゅう…（さいしょの 1かいだけ 時間が かかります）"
+      : "この こえの データを よみこみ ちゅう…");
+    bar.hidden = false;
+    barFill.style.width = Math.round((slot?.fraction ?? 0) * 100) + "%";
+  } else if (slot.state === "error") {
+    setStatus("こえの データを よみこめませんでした。ネットワークを かくにんして、ページを よみなおしてください。", "error");
+    bar.hidden = true;
+  } else {
+    setStatus("じゅんび できました。「よみあげ」を おしてください。", "ready");
+    bar.hidden = true;
+  }
+  updateButtons();
+}
+
 function updateButtons() {
-  playBtn.disabled = !ready || busy;
+  playBtn.disabled = currentSlot()?.state !== "ready" || busy;
   stopBtn.disabled = !source;
   saveBtn.disabled = !lastAudio;
 }
@@ -63,7 +112,12 @@ function bindSegment(attr, onChange) {
     });
   });
 }
-bindSegment("voice", (value) => { voice = value; });
+bindSegment("voice", (value) => {
+  voice = value;
+  showMessage("");
+  ensureModel(VOICE_MODEL[value]);
+  refreshStatus();
+});
 bindSegment("speed", (value) => { speed = Number(value); });
 
 // ---------- WebAssembly SIMD が使えるか ----------
@@ -77,53 +131,47 @@ function hasSimd() {
   }
 }
 
-// ---------- 音声を作るWorker ----------
-let worker = null;
-const pending = new Map();
-
-function startWorker() {
-  if (!hasSimd()) {
-    setStatus("この ブラウザでは うごきません。あたらしい Chrome か Safari を つかってください。", "error");
-    return;
-  }
-  worker = new Worker(new URL("./tts.worker.js", import.meta.url), { type: "module" });
-  worker.onmessage = onWorkerMessage;
+// ---------- 音声を作るWorker（モデルごとに1つ、必要になったときに作る） ----------
+function ensureModel(key) {
+  if (slots[key] || !hasSimd()) return;
+  const slot = { worker: null, state: "loading", fraction: 0, pending: new Map() };
+  slots[key] = slot;
+  const worker = new Worker(new URL("./tts.worker.js", import.meta.url), { type: "module" });
+  slot.worker = worker;
+  worker.onmessage = (event) => onWorkerMessage(key, event.data);
   worker.onerror = (event) => {
-    setStatus("よみこみに しっぱいしました。ページを よみなおしてください。", "error");
-    bar.hidden = true;
     console.error(event);
+    slot.state = "error";
+    refreshStatus();
   };
-  setStatus("こえの データを よみこみ ちゅう…（さいしょの 1かいだけ 時間が かかります）");
-  bar.hidden = false;
-  worker.postMessage({ type: "init" });
+  worker.postMessage({ type: "init", model: MODELS[key].model });
 }
 
-function onWorkerMessage(event) {
-  const msg = event.data;
+function onWorkerMessage(key, msg) {
+  const slot = slots[key];
   switch (msg.type) {
     case "progress":
-      barFill.style.width = Math.round(msg.fraction * 100) + "%";
+      slot.fraction = msg.fraction;
+      if (currentSlot() === slot) barFill.style.width = Math.round(msg.fraction * 100) + "%";
       break;
     case "ready":
-      ready = true;
-      bar.hidden = true;
-      setStatus("じゅんび できました。「よみあげ」を おしてください。", "ready");
-      updateButtons();
+      slot.state = "ready";
+      refreshStatus();
       break;
     case "init-error":
-      bar.hidden = true;
-      setStatus("こえの データを よみこめませんでした。ネットワークを かくにんして、ページを よみなおしてください。", "error");
       console.error(msg.message);
+      slot.state = "error";
+      refreshStatus();
       break;
     case "audio": {
-      const done = pending.get(msg.id);
-      pending.delete(msg.id);
+      const done = slot.pending.get(msg.id);
+      slot.pending.delete(msg.id);
       done?.resolve({ audio: msg.audio, sampleRate: msg.sampleRate });
       break;
     }
     case "speak-error": {
-      const done = pending.get(msg.id);
-      pending.delete(msg.id);
+      const done = slot.pending.get(msg.id);
+      slot.pending.delete(msg.id);
       done?.reject(new Error(msg.message));
       break;
     }
@@ -131,14 +179,24 @@ function onWorkerMessage(event) {
 }
 
 function synthesize(text) {
+  const slot = currentSlot();
   return new Promise((resolve, reject) => {
     const id = ++requestId;
-    pending.set(id, { resolve, reject });
-    worker.postMessage({ type: "speak", id, text, voice, speed });
+    slot.pending.set(id, { resolve, reject });
+    slot.worker.postMessage({ type: "speak", id, text, voice, speed });
   });
 }
 
 // ---------- 再生 ----------
+function prepareAudio() {
+  // iOSでは、ボタンを押したときに AudioContext を作る・再開する必要がある
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+}
+
 function stopPlayback() {
   if (source) {
     const s = source;
@@ -150,13 +208,7 @@ function stopPlayback() {
 }
 
 function play({ audio, sampleRate }) {
-  // iOSでは、ボタンを押したときに AudioContext を作る・再開する必要がある
-  if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new Ctx();
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume();
-
+  prepareAudio();
   const buffer = audioCtx.createBuffer(1, audio.length, sampleRate);
   buffer.copyToChannel(audio, 0);
   const node = audioCtx.createBufferSource();
@@ -178,12 +230,7 @@ playBtn.addEventListener("click", async () => {
     showMessage("ぶんしょうを いれてください。");
     return;
   }
-  // 先に AudioContext を用意しておく（作成に時間がかかると、あとで音が出ないことがあるため）
-  if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new Ctx();
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  prepareAudio(); // 先に用意しておく（あとで音が出ないことを防ぐ）
 
   stopPlayback();
   busy = true;
@@ -246,5 +293,5 @@ saveBtn.addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 
-startWorker();
-updateButtons();
+ensureModel("base");
+refreshStatus();

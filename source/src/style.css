@@ -71,6 +71,8 @@ textarea:focus { outline: 3px solid #9db9f5; border-color: var(--blue); }
 }
 
 .seg { display: flex; gap: 8px; }
+.seg-wrap { flex-wrap: wrap; }
+.seg-wrap .seg-btn { flex: 1 1 calc(50% - 8px); }
 .seg-btn {
   flex: 1;
   font: inherit; font-weight: 700;
