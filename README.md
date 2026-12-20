@@ -1,4 +1,4 @@
-# ちびよみあげ
+# ぴよよみあげ
 
 日本語の文章を、ブラウザの中だけで声に出して読み上げるアプリ。
 [chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)（chibi-tts + chibi-yomi）を使っています。
