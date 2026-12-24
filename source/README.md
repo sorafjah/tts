@@ -4,7 +4,7 @@
 [chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)（chibi-tts + chibi-yomi）を使っています。
 
 - スマホ基本、タブレット・PCでも使えます
-- 文章は外部に送られません（最初の1回だけ声のデータ約10MBをHugging Faceから取得して端末に保存）
+- 文章は外部に送られません（最初の1回だけ声のデータ約10MBをこのサイトの models/ から取得して端末に保存）
 - 声は「やまと」「みお」「ささやき」「おねえさん」、はやさは3段階、WAV保存つき
 - 「ささやき」「おねえさん」は追加学習モデル（public/models/、選んだときに読み込み）
 

@@ -12,7 +12,7 @@ const saveBtn = $("save");
 const messageEl = $("message");
 
 // ---------- 声とモデルの対応 ----------
-// やまと・みお は Hugging Face の chibi-tts、ささやき・おねえさん は同梱した追加モデル（SHA-256で検証）
+// やまと・みお は chibi-tts、ささやき・おねえさん は追加モデル。どれも models/ に同梱（SHA-256で検証）
 const MODELS = {
   base: { label: "ふつうの こえ", model: null },
   sasayaki: {

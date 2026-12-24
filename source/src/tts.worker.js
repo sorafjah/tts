@@ -1,6 +1,9 @@
 // 音声を作る処理は、画面が固まらないように Web Worker の中で行う
 import { load } from "chibi-runtime/tts";
 
+// 声と読みのデータは、このサイトの models/ に同梱したものを使う（chibi-runtime が SHA-256 で確かめる）
+const BASE = new URL(/* @vite-ignore */ "../models/", self.location.href).href;
+
 let speaker = null;
 
 function toHex(buffer) {
@@ -38,9 +41,9 @@ async function init(model) {
     const progress = (fraction) => self.postMessage({ type: "progress", fraction });
     if (model) {
       const bytes = await fetchVerified(model.url, model.sha256);
-      speaker = await load(bytes);
+      speaker = await load(bytes, { base: BASE });
     } else {
-      speaker = await load("chibi-tts", { progress });
+      speaker = await load("chibi-tts", { base: BASE, progress });
     }
     self.postMessage({ type: "ready", voices: speaker.voices });
   } catch (error) {
